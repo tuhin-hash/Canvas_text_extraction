@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WorkScribe Document Viewer Sample</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --accent: #38bdf8;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 30px;
+      line-height: 1.6;
+    }
+    .header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 { font-size: 22px; color: var(--accent); }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 4px;
+      background: #0284c7;
+      color: white;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    /* Dummy input textarea typical in Flutter / WorkScribe canvas text capture */
+    textarea.dummy-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Two-column split layout typical of WorkScribe */
+    .app-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    /* Left-side work area editor */
+    .work-area {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+    }
+    .work-area h2 {
+      font-size: 16px;
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+    .editor-note {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 12px;
+    }
+    .workscribe-textarea {
+      width: 100%;
+      height: 280px;
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: #f8fafc;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13.5px;
+      line-height: 1.6;
+      padding: 12px 14px;
+      resize: vertical;
+      box-sizing: border-box;
+      outline: none;
+    }
+    .workscribe-textarea:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+    .editor-stats {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .toast {
+      color: #f87171;
+      font-weight: 600;
+    }
+    .hidden { display: none !important; }
+
+    /* Visual container simulating the visual document display */
+    .visual-reader {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      position: relative;
+      user-select: none; /* Text cannot be selected normally */
+      max-height: 380px;
+      overflow-y: auto;
+    }
+
+    /* Semantics accessibility layer overlay with spans */
+    fit-semantics {
+      display: block;
+      position: relative;
+    }
+
+    .semantics-entry {
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .semantics-entry:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+    }
+
+    /* Child spans with transparent or styled text */
+    fit-semantics span {
+      display: inline-block;
+      margin-right: 4px;
+    }
+    .headword {
+      font-size: 18px;
+      font-weight: bold;
+      color: #38bdf8;
+      display: block !important;
+      margin-bottom: 4px;
+    }
+    .phonetic {
+      font-style: italic;
+      color: #94a3b8;
+      margin-right: 8px;
+    }
+    .pos {
+      color: #f43f5e;
+      font-weight: 600;
+      margin-right: 8px;
+    }
+    .def {
+      color: #e2e8f0;
+    }
+    .example {
+      color: #cbd5e1;
+      font-style: italic;
+      display: block !important;
+      margin-top: 4px;
+      padding-left: 12px;
+      border-left: 2px solid #38bdf8;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    button {
+      background: #0284c7;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #0369a1; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>WorkScribe Dictionary & Document Viewer</h1>
+    <span class="badge">Fit-Semantics Overlay Active</span>
+  </div>
+
+  <!-- Simulated empty dummy textarea typical of Flutter canvas capture -->
+  <textarea class="dummy-input" aria-hidden="true" tabindex="-1"></textarea>
+
+  <!-- Two-Column WorkScribe Split Layout -->
+  <div class="app-layout">
+    <!-- LEFT-SIDE WORK AREA -->
+    <div class="work-area">
+      <h2>Left-Side Work Area</h2>
+      <p class="editor-note">Manual typing works. Normal paste is blocked by policy.</p>
+      <textarea
+        id="workscribe-editor"
+        class="workscribe-textarea"
+        aria-label="start typing here..."
+        placeholder="start typing here..."
+        spellcheck="false"
+        autocomplete="off"
+      ></textarea>
+      <div class="editor-stats">
+        <span id="charCountDisplay">0 characters</span>
+        <span id="pasteBlockedToast" class="toast hidden">Paste blocked by policy!</span>
+      </div>
+    </div>
+
+    <!-- RIGHT-SIDE DOCUMENT VIEWER (with <fit-semantics>) -->
+    <div class="visual-reader" id="readerContainer">
+      <fit-semantics id="main-dictionary-semantics" role="document">
+        <!-- Entry 1: Algorithm -->
+        <div class="semantics-entry">
+          <span class="headword">algorithm</span>
+          <span class="phonetic">/ˈæl.ɡə.rɪ.ðəm/</span>
+          <span class="pos">noun</span>
+          <span class="def">A process or set of rules to be followed in calculations or other problem-solving operations, especially by a computer.</span>
+          <span class="example">"A basic computer algorithm determines how the web search engine indexes and ranks web pages."</span>
+        </div>
+
+        <!-- Entry 2: Heuristic -->
+        <div class="semantics-entry">
+          <span class="headword">heuristic</span>
+          <span class="phonetic">/hjʊəˈrɪs.tɪk/</span>
+          <span class="pos">adjective</span>
+          <span class="def">Enabling someone to discover or learn something for themselves; proceeding to a solution by trial and error or by rules that are only loosely defined.</span>
+          <span class="example">"A heuristic approach is often valuable when classical problem solving techniques fail to find an optimal solution."</span>
+        </div>
+
+        <!-- Entry 3: Semantics -->
+        <div class="semantics-entry">
+          <span class="headword">semantics</span>
+          <span class="phonetic">/sɪˈmæn.tɪks/</span>
+          <span class="pos">noun</span>
+          <span class="def">The branch of linguistics and logic concerned with meaning, interpretation, and formal specifications of signs and symbols.</span>
+          <span class="example">"Such analysis examines the syntax and semantics of the custom document model."</span>
+        </div>
+      </fit-semantics>
+    </div>
+  </div>
+
+  <!-- Shadow DOM Container with nested fit-semantics -->
+  <div id="shadowHostContainer"></div>
+
+  <div class="controls">
+    <button type="button" id="btnAddDynamic">Add Dynamic Entry</button>
+  </div>
+
+  <script>
+    // 0. WorkScribe Left-Side Editor: Anti-Paste Enforcement
+    const editor = document.getElementById('workscribe-editor');
+    const toast = document.getElementById('pasteBlockedToast');
+    const charDisplay = document.getElementById('charCountDisplay');
+
+    function triggerPasteBlock(e) {
+      e.preventDefault();
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2000);
+    }
+
+    editor.addEventListener('paste', triggerPasteBlock);
+    editor.addEventListener('drop', (e) => e.preventDefault());
+    editor.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.code === 'KeyV')) {
+        triggerPasteBlock(e);
+      }
+    });
+
+    editor.addEventListener('input', () => {
+      charDisplay.textContent = `${editor.value.length} characters`;
+    });
+
+    // 1. Setup open shadow DOM component with fit-semantics
+    const host = document.getElementById('shadowHostContainer');
+    const shadowRoot = host.attachShadow({ mode: 'open' });
+    shadowRoot.innerHTML = `
+      <style>
+        .shadow-box {
+          background: #1e293b;
+          border: 1px solid #334155;
+          border-radius: 8px;
+          padding: 16px 24px;
+          margin-bottom: 20px;
+          color: #f8fafc;
+        }
+        .headword { font-weight: bold; color: #a855f7; font-size: 16px; }
+      </style>
+      <div class="shadow-box">
+        <fit-semantics id="shadow-dictionary-entry">
+          <span class="headword">lexicon</span>
+          <span>/ˈlek.sɪ.kən/</span>
+          <span style="color:#f43f5e; font-weight:600;">noun</span>
+          <span>The vocabulary of a person, language, or branch of knowledge.</span>
+          <span style="display:block; font-style:italic; margin-top:4px;">"The size of the English lexicon expanded dramatically through centuries of global interaction."</span>
+        </fit-semantics>
+      </div>
+    `;
+
+    // 2. Add dynamic entry on button click (simulates infinite scroll or lazy load)
+    let dynamicCount = 0;
+    document.getElementById('btnAddDynamic').addEventListener('click', () => {
+      dynamicCount++;
+      const semanticsRoot = document.getElementById('main-dictionary-semantics');
+      const entry = document.createElement('div');
+      entry.className = 'semantics-entry';
+      entry.innerHTML = `
+        <span class="headword">epiphany ${dynamicCount}</span>
+        <span class="phonetic">/ɪˈpɪf.ən.i/</span>
+        <span class="pos">noun</span>
+        <span class="def">A moment of sudden and great revelation or realization that clarifies understanding.</span>
+        <span class="example">"After hours of rigorous debugging, she experienced an epiphany that revealed the exact root cause."</span>
+      `;
+      semanticsRoot.appendChild(entry);
+    });
+  </script>
+</body>
+</html>

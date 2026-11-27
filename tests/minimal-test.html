@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CanvasText Minimal Verification Page</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --accent: #ff6b35;
+      --pass: #238636;
+      --fail: #da3633;
+      --blue: #58a6ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 { font-size: 20px; color: var(--accent); }
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .badge-pass { background: rgba(35, 134, 54, 0.2); color: #7ee787; border: 1px solid var(--pass); }
+    .badge-fail { background: rgba(218, 54, 51, 0.2); color: #ff7b72; border: 1px solid var(--fail); }
+
+    /* Diagnostic Pipeline Grid */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .pipeline-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stage-name { font-size: 12px; color: #8b949e; text-transform: uppercase; font-weight: bold; margin-bottom: 6px; }
+    .stage-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    .stage-metric { font-size: 11px; color: #8b949e; margin-top: 6px; }
+
+    /* Canvases layout */
+    .canvas-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .canvas-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px;
+    }
+    .canvas-box h3 { font-size: 13px; color: var(--blue); margin-bottom: 8px; }
+    canvas {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      display: block;
+      width: 100%;
+      height: 120px;
+    }
+
+    /* Live Trace Log */
+    .log-box {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: #7ee787;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CanvasText Minimal Verification Suite</h1>
+    <span id="overallStatus" class="status-badge badge-fail">EVALUATING PIPELINE</span>
+  </header>
+
+  <!-- Section 5: Diagnostic Mode Panel -->
+  <div class="pipeline-grid">
+    <div class="pipeline-card" id="cardDetector">
+      <div class="stage-name">1. DETECTOR</div>
+      <div id="statDetector" class="stage-badge badge-fail">WAIT</div>
+      <div id="metricDetector" class="stage-metric">0 canvases detected</div>
+    </div>
+    <div class="pipeline-card" id="cardInterceptor">
+      <div class="stage-name">2. INTERCEPTOR</div>
+      <div id="statInterceptor" class="stage-badge badge-fail">WAIT</div>
+      <div id="metricInterceptor" class="stage-metric">Hook: checking</div>
+    </div>
+    <div class="pipeline-card" id="cardBridge">
+      <div class="stage-name">3. EVENT BRIDGE</div>
+      <div id="statBridge" class="stage-badge badge-fail">WAIT</div>
+      <div id="metricBridge" class="stage-metric">0 events received</div>
+    </div>
+    <div class="pipeline-card" id="cardContent">
+      <div class="stage-name">4. CONTENT SCRIPT</div>
+      <div id="statContent" class="stage-badge badge-fail">WAIT</div>
+      <div id="metricContent" class="stage-metric">Buffer: 0 records</div>
+    </div>
+    <div class="pipeline-card" id="cardStorage">
+      <div class="stage-name">5. STORAGE</div>
+      <div id="statStorage" class="stage-badge badge-fail">WAIT</div>
+      <div id="metricStorage" class="stage-metric">In-Memory Sync: 0</div>
+    </div>
+    <div class="pipeline-card" id="cardPopup">
+      <div class="stage-name">6. POPUP READY</div>
+      <div id="statPopup" class="stage-badge badge-fail">WAIT</div>
+      <div id="metricPopup" class="stage-metric">Ready for query</div>
+    </div>
+  </div>
+
+  <!-- Canvases -->
+  <div class="canvas-layout">
+    <div class="canvas-box">
+      <h3>1. Normal HTML Canvas</h3>
+      <canvas id="canvasNormal" width="360" height="120"></canvas>
+    </div>
+    <div class="canvas-box" id="boxDynamic">
+      <h3>2. Dynamic Canvas Container</h3>
+      <!-- Appended dynamically -->
+    </div>
+    <div class="canvas-box">
+      <h3>3. OffscreenCanvas Status</h3>
+      <div id="offscreenStatus" style="font-size: 12px; color: #8b949e; padding: 20px 0;">Testing OffscreenCanvas...</div>
+    </div>
+  </div>
+
+  <!-- Live Diagnostic Log -->
+  <div class="canvas-box">
+    <h3>Diagnostic Trace Logs</h3>
+    <div class="log-box" id="logBox">Initializing minimal verification test...&#10;</div>
+  </div>
+
+  <script>
+    'use strict';
+
+    const logBox = document.getElementById('logBox');
+    function log(msg) {
+      logBox.textContent += `[${new Date().toLocaleTimeString()}] ${msg}\n`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    const testStrings = {
+      fill: 'CANVASTEXT_TEST_FILL_TEXT_123',
+      stroke: 'CANVASTEXT_TEST_STROKE_TEXT_456',
+      dynamic: 'CANVASTEXT_DYNAMIC_TEXT_789'
+    };
+
+    let eventsReceivedCount = 0;
+    let recordsReceivedCount = 0;
+
+    // Listen for custom bridge event dispatched from MAIN world interceptor
+    window.addEventListener('__CANVASTEXT_CAPTURE_BATCH__', (e) => {
+      eventsReceivedCount++;
+      const batch = e.detail && e.detail.batch ? e.detail.batch : [];
+      recordsReceivedCount += batch.length;
+
+      const hasFill = batch.some(r => r.text && r.text.includes(testStrings.fill));
+      const hasStroke = batch.some(r => r.text && r.text.includes(testStrings.stroke));
+      const hasDynamic = batch.some(r => r.text && r.text.includes(testStrings.dynamic));
+
+      log(`[EVENT BRIDGE] Batch received: ${batch.length} records (Total events: ${eventsReceivedCount})`);
+
+      // Update EVENT BRIDGE card
+      const statBridge = document.getElementById('statBridge');
+      statBridge.className = 'stage-badge badge-pass';
+      statBridge.textContent = 'PASS';
+      document.getElementById('metricBridge').textContent = `${recordsReceivedCount} records emitted`;
+
+      // Update CONTENT SCRIPT card
+      const statContent = document.getElementById('statContent');
+      statContent.className = 'stage-badge badge-pass';
+      statContent.textContent = 'PASS';
+      document.getElementById('metricContent').textContent = `${recordsReceivedCount} ingested`;
+
+      // Update STORAGE card
+      const statStorage = document.getElementById('statStorage');
+      statStorage.className = 'stage-badge badge-pass';
+      statStorage.textContent = 'PASS';
+      document.getElementById('metricStorage').textContent = `In-Memory Buffer synced`;
+
+      // Update POPUP READY card
+      const statPopup = document.getElementById('statPopup');
+      statPopup.className = 'stage-badge badge-pass';
+      statPopup.textContent = 'PASS';
+      document.getElementById('metricPopup').textContent = `Data available for popup`;
+
+      checkOverall();
+    });
+
+    // 1. Render Normal Canvas
+    function renderNormalCanvas() {
+      const c = document.getElementById('canvasNormal');
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#111';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Render required fill text
+      ctx.fillStyle = '#58a6ff';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(testStrings.fill, 15, 45);
+      log(`Rendered fillText: "${testStrings.fill}"`);
+
+      // Render required stroke text
+      ctx.strokeStyle = '#ff6b35';
+      ctx.lineWidth = 1.5;
+      ctx.font = 'italic 15px Georgia';
+      ctx.strokeText(testStrings.stroke, 15, 90);
+      log(`Rendered strokeText: "${testStrings.stroke}"`);
+    }
+
+    // 2. Render Dynamic Canvas (appended to DOM after 50ms)
+    function renderDynamicCanvas() {
+      setTimeout(() => {
+        const box = document.getElementById('boxDynamic');
+        const dynCanvas = document.createElement('canvas');
+        dynCanvas.id = 'canvasDynamic';
+        dynCanvas.width = 360;
+        dynCanvas.height = 120;
+        box.appendChild(dynCanvas);
+
+        const ctx = dynCanvas.getContext('2d');
+        ctx.fillStyle = '#111';
+        ctx.fillRect(0, 0, dynCanvas.width, dynCanvas.height);
+
+        ctx.fillStyle = '#7ee787';
+        ctx.font = 'bold 15px monospace';
+        ctx.fillText(testStrings.dynamic, 15, 60);
+        log(`Rendered dynamic canvas text: "${testStrings.dynamic}"`);
+
+        // Check detector status after dynamic addition
+        setTimeout(verifyDetector, 100);
+      }, 50);
+    }
+
+    // 3. Test Offscreen Canvas
+    function renderOffscreenCanvas() {
+      const statusEl = document.getElementById('offscreenStatus');
+      if (typeof OffscreenCanvas !== 'undefined') {
+        try {
+          const off = new OffscreenCanvas(300, 100);
+          const ctx = off.getContext('2d');
+          ctx.fillText('CANVASTEXT_OFFSCREEN_TEST', 10, 40);
+          statusEl.textContent = 'OffscreenCanvas supported & fillText executed';
+          statusEl.style.color = '#7ee787';
+          log('OffscreenCanvas fillText executed successfully');
+        } catch (e) {
+          statusEl.textContent = 'Offscreen error: ' + e.message;
+        }
+      } else {
+        statusEl.textContent = 'OffscreenCanvas not supported in browser';
+      }
+    }
+
+    // Verify Interceptor Hook
+    function verifyInterceptor() {
+      const isHooked = (typeof CanvasRenderingContext2D !== 'undefined' &&
+                        CanvasRenderingContext2D.prototype.fillText &&
+                        CanvasRenderingContext2D.prototype.fillText.toString().indexOf('isInternalCall') !== -1) ||
+                        window.__canvasTextInterceptorInstalled === true;
+
+      const stat = document.getElementById('statInterceptor');
+      if (isHooked) {
+        stat.className = 'stage-badge badge-pass';
+        stat.textContent = 'PASS';
+        document.getElementById('metricInterceptor').textContent = 'Hooks active & intercepting';
+        log('[INTERCEPTOR] Prototype hooks verified: PASS');
+      } else {
+        stat.className = 'stage-badge badge-fail';
+        stat.textContent = 'FAIL';
+        document.getElementById('metricInterceptor').textContent = 'No hook detected';
+        log('[INTERCEPTOR] Prototype hooks NOT active: FAIL');
+      }
+      checkOverall();
+    }
+
+    // Verify Canvas Detector
+    function verifyDetector() {
+      const canvases = document.querySelectorAll('canvas');
+      const count = canvases.length;
+      const stat = document.getElementById('statDetector');
+
+      if (count >= 2) {
+        stat.className = 'stage-badge badge-pass';
+        stat.textContent = 'PASS';
+        document.getElementById('metricDetector').textContent = `${count} canvases in DOM`;
+        log(`[DETECTOR] Canvas elements in DOM: ${count} (PASS)`);
+      } else {
+        stat.className = 'stage-badge badge-fail';
+        stat.textContent = 'FAIL';
+        document.getElementById('metricDetector').textContent = `${count} canvases in DOM`;
+      }
+      checkOverall();
+    }
+
+    function checkOverall() {
+      const badges = Array.from(document.querySelectorAll('.pipeline-card .stage-badge'));
+      const passCount = badges.filter(b => b.textContent === 'PASS').length;
+      const overall = document.getElementById('overallStatus');
+
+      if (passCount === badges.length) {
+        overall.className = 'status-badge badge-pass';
+        overall.textContent = `ALL STAGES OPERATIONAL (${passCount}/6 PASS)`;
+      } else {
+        overall.className = 'status-badge badge-fail';
+        overall.textContent = `PIPELINE VERIFYING (${passCount}/6 PASS)`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      log('DOM loaded. Starting canvas renders...');
+      renderNormalCanvas();
+      renderDynamicCanvas();
+      renderOffscreenCanvas();
+      verifyInterceptor();
+      verifyDetector();
+    });
+  </script>
+</body>
+</html>

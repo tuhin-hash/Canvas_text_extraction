@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CanvasText Test Suite – P1 Canvas Detection</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card-bg: #181b22;
+      --border: #2c3240;
+      --accent: #FF6B35;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --success: #238636;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: 24px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge {
+      background: rgba(255, 107, 53, 0.15);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+
+    p.subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+      background: var(--card-bg);
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    button {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: #30363d;
+      border-color: #8b949e;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    button.primary:hover {
+      background: #ff8552;
+    }
+
+    /* Grid Layout */
+    .test-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .test-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .test-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding-bottom: 8px;
+    }
+
+    .test-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .dimensions-info {
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .canvas-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #0d0f12;
+      border-radius: 6px;
+      padding: 12px;
+      min-height: 140px;
+      overflow: auto;
+      border: 1px dashed rgba(255, 255, 255, 0.08);
+    }
+
+    canvas {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Normal canvas */
+    #normalCanvas {
+      background: #1a1e26;
+      border: 1px solid #3d4452;
+    }
+
+    /* Small canvas */
+    #smallCanvas {
+      background: #16221c;
+      border: 1px solid #238636;
+    }
+
+    /* Large canvas */
+    #largeCanvas {
+      background: #1e1b26;
+      border: 1px solid #8957e5;
+      width: 100%;
+      max-width: 450px;
+      height: 180px;
+    }
+
+    /* Hidden canvas */
+    #hiddenCanvas {
+      display: none;
+    }
+
+    .log-box {
+      background: #090b0d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 12px;
+      color: #7ee787;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .log-entry {
+      margin-bottom: 4px;
+    }
+    .log-time {
+      color: #8b949e;
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CanvasText Test Suite <span class="badge">P1 Verification</span></h1>
+    <p class="subtitle">Standalone testing ground for normal, small, large, hidden, resized, and dynamically added &lt;canvas&gt; elements.</p>
+  </header>
+
+  <!-- Interactive Controls for Testing Dynamic Changes -->
+  <div class="controls">
+    <button class="primary" id="btnAddDynamic">➕ Add Dynamic Canvas</button>
+    <button id="btnRemoveDynamic" disabled>➖ Remove Dynamic Canvas</button>
+    <button id="btnResizeNormal">📐 Resize Normal Canvas</button>
+    <button id="btnToggleHidden">👁️ Toggle Hidden Canvas Visibility</button>
+    <button id="btnRedrawAll">🎨 Redraw / Animate Content</button>
+  </div>
+
+  <!-- P2 Text Interception Interactive Test Bench -->
+  <div class="controls" style="border-left: 4px solid var(--accent); background: #131720;">
+    <strong style="display:block; width:100%; font-size:12px; color:var(--accent); text-transform:uppercase; margin-bottom:4px;">
+      ⚡ Phase 2 (P2) Canvas Text Interception Controls:
+    </strong>
+    <button class="primary" id="btnP2FillText">✍️ Test A: fillText("CanvasText P2 Test")</button>
+    <button id="btnP2StrokeText">✏️ Test B: strokeText("Stroke Test")</button>
+    <button id="btnP2MultiCall">🔢 Test C: Draw 10 Strings</button>
+    <button id="btnP2MultiCanvas">🖼️ Test D: Draw on 3 Canvases</button>
+    <button id="btnP2Fonts">🔤 Test F: Test 4 Different Fonts</button>
+    <button id="btnP2MaxWidth">📏 Test H: fillText with maxWidth</button>
+    <button id="btnP2Stress">🚀 Test M: Stress Test (100 Calls)</button>
+  </div>
+
+  <!-- Test Grid -->
+  <div class="test-grid">
+    <!-- 1. Normal Canvas -->
+    <div class="test-card">
+      <div class="test-card-header">
+        <span class="test-card-title">1. Normal Canvas</span>
+        <span class="dimensions-info" id="normalDims">300 × 150 px</span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="normalCanvas" width="300" height="150"></canvas>
+      </div>
+      <p style="font-size: 12px; color: var(--muted);">Standard 2D canvas with text and geometric shapes.</p>
+    </div>
+
+    <!-- 2. Small Canvas -->
+    <div class="test-card">
+      <div class="test-card-header">
+        <span class="test-card-title">2. Small Canvas (Icon/Badge)</span>
+        <span class="dimensions-info">32 × 32 px</span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="smallCanvas" width="32" height="32"></canvas>
+      </div>
+      <p style="font-size: 12px; color: var(--muted);">Small icon/badge canvas. Internal: 32x32, CSS: 32x32.</p>
+    </div>
+
+    <!-- 3. Large Canvas -->
+    <div class="test-card">
+      <div class="test-card-header">
+        <span class="test-card-title">3. Large Canvas (High-Res Chart)</span>
+        <span class="dimensions-info">1200 × 800 px (Scaled)</span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="largeCanvas" width="1200" height="800"></canvas>
+      </div>
+      <p style="font-size: 12px; color: var(--muted);">Internal resolution 1200x800 scaled down via responsive CSS.</p>
+    </div>
+
+    <!-- 4. Hidden Canvas -->
+    <div class="test-card">
+      <div class="test-card-header">
+        <span class="test-card-title">4. Hidden Canvas</span>
+        <span class="dimensions-info" id="hiddenStatus">style="display:none"</span>
+      </div>
+      <div class="canvas-container" id="hiddenContainer">
+        <span style="font-size: 12px; color: #8b949e; font-style: italic;">Hidden canvas element is in DOM</span>
+        <canvas id="hiddenCanvas" width="250" height="100"></canvas>
+      </div>
+      <p style="font-size: 12px; color: var(--muted);">Canvas in DOM with display: none. Click 'Toggle Hidden' to show.</p>
+    </div>
+
+    <!-- 5. Dynamic Canvas Container -->
+    <div class="test-card" id="dynamicCard">
+      <div class="test-card-header">
+        <span class="test-card-title">5. Dynamic Canvas</span>
+        <span class="dimensions-info" id="dynamicDims">Not Created</span>
+      </div>
+      <div class="canvas-container" id="dynamicContainer">
+        <span id="dynamicPlaceholder" style="font-size: 12px; color: var(--muted); font-style: italic;">
+          Click "Add Dynamic Canvas" above to spawn element into DOM.
+        </span>
+      </div>
+      <p style="font-size: 12px; color: var(--muted);">Verifies MutationObserver catches dynamically inserted and removed elements.</p>
+    </div>
+  </div>
+
+  <!-- Event / Action Log -->
+  <div class="log-box" id="logBox">
+    <div class="log-entry"><span class="log-time">[Init]</span> Test suite ready. Initial canvases rendered. Open CanvasText extension popup to verify detection.</div>
+  </div>
+
+  <script>
+    // Logging helper
+    const logBox = document.getElementById('logBox');
+    function log(msg) {
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      const time = new Date().toLocaleTimeString();
+      entry.innerHTML = `<span class="log-time">[${time}]</span> ${msg}`;
+      logBox.appendChild(entry);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    // 1. Draw Normal Canvas
+    const normalCanvas = document.getElementById('normalCanvas');
+    function drawNormalCanvas() {
+      const ctx = normalCanvas.getContext('2d');
+      ctx.clearRect(0, 0, normalCanvas.width, normalCanvas.height);
+      ctx.fillStyle = '#FF6B35';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText('Normal 2D Canvas', 20, 35);
+
+      ctx.fillStyle = '#8b949e';
+      ctx.font = '13px sans-serif';
+      ctx.fillText(`Size: ${normalCanvas.width} x ${normalCanvas.height}`, 20, 60);
+
+      // Draw subtle grid / shape
+      ctx.strokeStyle = '#30363d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 80, 100, 45);
+
+      ctx.fillStyle = '#238636';
+      ctx.fillRect(25, 85, 30, 35);
+      ctx.fillStyle = '#58a6ff';
+      ctx.fillRect(60, 85, 50, 35);
+    }
+    drawNormalCanvas();
+
+    // 2. Draw Small Canvas
+    const smallCanvas = document.getElementById('smallCanvas');
+    function drawSmallCanvas() {
+      const ctx = smallCanvas.getContext('2d');
+      ctx.fillStyle = '#238636';
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 18px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✓', 16, 16);
+    }
+    drawSmallCanvas();
+
+    // 3. Draw Large Canvas
+    const largeCanvas = document.getElementById('largeCanvas');
+    function drawLargeCanvas() {
+      const ctx = largeCanvas.getContext('2d');
+      ctx.fillStyle = '#1e1b26';
+      ctx.fillRect(0, 0, largeCanvas.width, largeCanvas.height);
+
+      ctx.fillStyle = '#a371f7';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.fillText('High-Resolution Graphics Canvas', 50, 80);
+
+      ctx.fillStyle = '#c9d1d9';
+      ctx.font = '24px sans-serif';
+      ctx.fillText('Simulated multi-layered chart with 1200x800 internal buffer', 50, 130);
+
+      // Draw sine wave / curve
+      ctx.beginPath();
+      ctx.strokeStyle = '#FF6B35';
+      ctx.lineWidth = 6;
+      for (let x = 50; x < 1150; x += 5) {
+        const y = 450 + Math.sin(x * 0.02) * 150;
+        if (x === 50) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    drawLargeCanvas();
+
+    // 4. Draw Hidden Canvas
+    const hiddenCanvas = document.getElementById('hiddenCanvas');
+    function drawHiddenCanvas() {
+      const ctx = hiddenCanvas.getContext('2d');
+      ctx.fillStyle = '#ff7b72';
+      ctx.font = '16px sans-serif';
+      ctx.fillText('Hidden Canvas Content', 20, 50);
+    }
+    drawHiddenCanvas();
+
+    // Interactive Handler: Add Dynamic Canvas
+    const btnAddDynamic = document.getElementById('btnAddDynamic');
+    const btnRemoveDynamic = document.getElementById('btnRemoveDynamic');
+    const dynamicContainer = document.getElementById('dynamicContainer');
+    const dynamicPlaceholder = document.getElementById('dynamicPlaceholder');
+    const dynamicDims = document.getElementById('dynamicDims');
+    let dynamicCanvasEl = null;
+
+    btnAddDynamic.addEventListener('click', () => {
+      if (dynamicCanvasEl) return;
+
+      dynamicCanvasEl = document.createElement('canvas');
+      dynamicCanvasEl.id = 'dynamicCanvasInstance';
+      dynamicCanvasEl.width = 380;
+      dynamicCanvasEl.height = 140;
+      dynamicCanvasEl.style.border = '2px solid #FF6B35';
+      dynamicCanvasEl.style.borderRadius = '4px';
+      dynamicCanvasEl.style.background = '#13161c';
+
+      const ctx = dynamicCanvasEl.getContext('2d');
+      ctx.fillStyle = '#FF6B35';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.fillText('⚡ Dynamically Created Canvas Element', 15, 35);
+      ctx.fillStyle = '#e6edf3';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('Added into DOM after initial page load via appendChild.', 15, 65);
+      ctx.fillStyle = '#7ee787';
+      ctx.fillText(`Timestamp: ${new Date().toLocaleTimeString()}`, 15, 95);
+
+      dynamicPlaceholder.style.display = 'none';
+      dynamicContainer.appendChild(dynamicCanvasEl);
+
+      dynamicDims.textContent = '380 × 140 px';
+      btnAddDynamic.disabled = true;
+      btnRemoveDynamic.disabled = false;
+      log('Dynamic canvas created and inserted into DOM (#dynamicCanvasInstance, 380x140px).');
+    });
+
+    btnRemoveDynamic.addEventListener('click', () => {
+      if (!dynamicCanvasEl) return;
+      dynamicContainer.removeChild(dynamicCanvasEl);
+      dynamicCanvasEl = null;
+      dynamicPlaceholder.style.display = 'block';
+      dynamicDims.textContent = 'Removed';
+      btnAddDynamic.disabled = false;
+      btnRemoveDynamic.disabled = true;
+      log('Dynamic canvas removed from DOM. Observer should unregister it.');
+    });
+
+    // Resize Normal Canvas
+    const btnResizeNormal = document.getElementById('btnResizeNormal');
+    let isResized = false;
+    btnResizeNormal.addEventListener('click', () => {
+      if (!isResized) {
+        normalCanvas.width = 450;
+        normalCanvas.height = 200;
+        normalCanvas.style.width = '400px';
+        normalCanvas.style.height = '180px';
+        document.getElementById('normalDims').textContent = '450 × 200 px (CSS: 400x180)';
+        isResized = true;
+      } else {
+        normalCanvas.width = 300;
+        normalCanvas.height = 150;
+        normalCanvas.style.width = '';
+        normalCanvas.style.height = '';
+        document.getElementById('normalDims').textContent = '300 × 150 px';
+        isResized = false;
+      }
+      drawNormalCanvas();
+      log(`Normal canvas resized to ${normalCanvas.width}x${normalCanvas.height}px.`);
+    });
+
+    // Toggle Hidden Canvas
+    const btnToggleHidden = document.getElementById('btnToggleHidden');
+    const hiddenStatus = document.getElementById('hiddenStatus');
+    btnToggleHidden.addEventListener('click', () => {
+      if (hiddenCanvas.style.display === 'none' || getComputedStyle(hiddenCanvas).display === 'none') {
+        hiddenCanvas.style.display = 'block';
+        hiddenStatus.textContent = 'style="display:block"';
+        log('Hidden canvas visibility changed to visible (display: block).');
+      } else {
+        hiddenCanvas.style.display = 'none';
+        hiddenStatus.textContent = 'style="display:none"';
+        log('Canvas hidden again (display: none).');
+      }
+    });
+
+    // Redraw All
+    document.getElementById('btnRedrawAll').addEventListener('click', () => {
+      drawNormalCanvas();
+      drawSmallCanvas();
+      drawLargeCanvas();
+      drawHiddenCanvas();
+      log('Canvases redrawn with fresh render cycles.');
+    });
+
+    // =========================================================================
+    // P2: Text Interception Interactive Handlers
+    // =========================================================================
+
+    // Test A: fillText("CanvasText P2 Test")
+    document.getElementById('btnP2FillText').addEventListener('click', () => {
+      const ctx = normalCanvas.getContext('2d');
+      ctx.font = 'bold 16px Arial';
+      ctx.fillStyle = '#FF6B35';
+      ctx.fillText('CanvasText P2 Test', 20, 115);
+      log('Executed: ctx.fillText("CanvasText P2 Test", 20, 115) [Font: bold 16px Arial]');
+    });
+
+    // Test B: strokeText("Stroke Test")
+    document.getElementById('btnP2StrokeText').addEventListener('click', () => {
+      const ctx = normalCanvas.getContext('2d');
+      ctx.font = '15px sans-serif';
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 1.5;
+      ctx.strokeText('Stroke Test', 20, 138);
+      log('Executed: ctx.strokeText("Stroke Test", 20, 138)');
+    });
+
+    // Test C: Draw 10 Strings
+    document.getElementById('btnP2MultiCall').addEventListener('click', () => {
+      const ctx = normalCanvas.getContext('2d');
+      ctx.font = '12px monospace';
+      ctx.fillStyle = '#58a6ff';
+      for (let i = 1; i <= 10; i++) {
+        ctx.fillText(`Multi-Call Record #${i}`, 150, 15 + i * 12);
+      }
+      log('Executed 10 sequential fillText calls on normalCanvas.');
+    });
+
+    // Test D: Draw on 3 Canvases
+    document.getElementById('btnP2MultiCanvas').addEventListener('click', () => {
+      const ctx1 = normalCanvas.getContext('2d');
+      ctx1.font = '14px Arial';
+      ctx1.fillStyle = '#FF8552';
+      ctx1.fillText('Canvas 1 Text', 15, 75);
+
+      const ctx2 = smallCanvas.getContext('2d');
+      ctx2.font = '10px sans-serif';
+      ctx2.fillStyle = '#FFFFFF';
+      ctx2.fillText('C2', 5, 28);
+
+      const ctx3 = largeCanvas.getContext('2d');
+      ctx3.font = '28px Georgia';
+      ctx3.fillStyle = '#a371f7';
+      ctx3.fillText('Canvas 3 Multi-Canvas Text', 60, 240);
+
+      log('Dispatched text rendering across 3 independent canvases (Normal, Small, Large).');
+    });
+
+    // Test F: Test 4 Different Fonts
+    document.getElementById('btnP2Fonts').addEventListener('click', () => {
+      const ctx = largeCanvas.getContext('2d');
+      const fonts = [
+        { f: '16px Arial', y: 300, color: '#e6edf3' },
+        { f: 'bold 20px Arial', y: 340, color: '#FF6B35' },
+        { f: '24px Georgia', y: 385, color: '#58a6ff' },
+        { f: 'italic 18px sans-serif', y: 425, color: '#3fb950' }
+      ];
+      fonts.forEach(item => {
+        ctx.font = item.f;
+        ctx.fillStyle = item.color;
+        ctx.fillText(`Sample with font: ${item.f}`, 60, item.y);
+      });
+      log('Rendered 4 distinct font families, weights, and styles on largeCanvas.');
+    });
+
+    // Test H: fillText with maxWidth
+    document.getElementById('btnP2MaxWidth').addEventListener('click', () => {
+      const ctx = normalCanvas.getContext('2d');
+      ctx.font = '14px Arial';
+      ctx.fillStyle = '#f0883e';
+      ctx.fillText('Constrained Width Text Sample', 20, 95, 120);
+      log('Executed: ctx.fillText("Constrained Width Text Sample", 20, 95, maxWidth=120)');
+    });
+
+    // Test M: Stress Test (100 rapid calls)
+    document.getElementById('btnP2Stress').addEventListener('click', () => {
+      const ctx = normalCanvas.getContext('2d');
+      ctx.font = '10px monospace';
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      const start = performance.now();
+      for (let i = 0; i < 100; i++) {
+        ctx.fillText(`Rapid Call #${i}`, 50 + (i % 5) * 40, 20 + Math.floor(i / 5) * 6);
+      }
+      const dur = (performance.now() - start).toFixed(2);
+      log(`Stress test: 100 fillText calls rendered in ${dur}ms with batching.`);
+    });
+  </script>
+</body>
+</html>

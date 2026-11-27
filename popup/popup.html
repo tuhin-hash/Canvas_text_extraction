@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CanvasText – Smart Canvas Text Extractor</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="logo-wrapper">
+          <svg class="logo-icon" viewBox="0 0 128 128" width="28" height="28">
+            <rect x="4" y="4" width="120" height="120" rx="24" fill="#181a20" stroke="#FF6B35" stroke-width="6"/>
+            <path d="M 32 44 L 96 44 M 64 44 L 64 88 M 48 88 L 80 88" stroke="#FF6B35" stroke-width="10" stroke-linecap="round"/>
+            <circle cx="96" cy="44" r="7" fill="#FF8552"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="project-title">CanvasText</h1>
+          <span class="project-subtitle">SMART CANVAS TEXT EXTRACTOR</span>
+        </div>
+      </div>
+      <div class="status-indicator" id="statusIndicator" title="System Status: Ready">
+        <span class="status-dot"></span>
+        <span class="status-label" id="statusLabel">Ready</span>
+      </div>
+    </header>
+
+    <!-- Tab Info Bar -->
+    <div class="tab-info-bar" id="tabInfoBar">
+      <span class="tab-host" id="tabHost" title="Current Active Tab">Loading...</span>
+      <span class="timestamp" id="lastScanTime">--:--:--</span>
+    </div>
+
+    <!-- Error / Unsupported Page Notification Banner (Hidden by default) -->
+    <div class="unsupported-banner hidden" id="unsupportedBanner">
+      <div class="banner-icon">⚠️</div>
+      <div class="banner-content">
+        <strong id="bannerTitle">Restricted Page</strong>
+        <p id="bannerMessage">CanvasText cannot inspect this page due to Chrome security restrictions.</p>
+      </div>
+    </div>
+
+    <!-- View Switcher (P1 Canvases vs P2 Text Capture vs Fit Semantics) -->
+    <div class="view-switcher" id="viewSwitcher">
+      <button type="button" class="view-btn active" id="btnViewCanvases">
+        <span>🎯 Canvases</span>
+        <span class="count-pill" id="pillCanvasesCount">0</span>
+      </button>
+      <button type="button" class="view-btn" id="btnViewCapture">
+        <span>✍️ Text Capture</span>
+        <span class="count-pill" id="pillCaptureCount">0</span>
+      </button>
+      <button type="button" class="view-btn" id="btnViewFitSemantics">
+        <span>📄 Fit Semantics</span>
+        <span class="count-pill" id="pillFitCount">0</span>
+      </button>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="main-content" id="mainContent">
+
+      <!-- ================= VIEW 1: CANVASES (P1) ================= -->
+      <div class="view-panel" id="canvasesView">
+        <!-- Detection Overview Cards -->
+        <section class="overview-section" id="overviewSection">
+          <div class="overview-card total-card">
+            <span class="overview-num" id="totalCount">0</span>
+            <span class="overview-label">Total Found</span>
+          </div>
+          <div class="overview-card visible-card">
+            <span class="overview-num text-success" id="visibleCount">0</span>
+            <span class="overview-label">Visible</span>
+          </div>
+          <div class="overview-card hidden-card">
+            <span class="overview-num text-muted" id="hiddenCount">0</span>
+            <span class="overview-label">Hidden</span>
+          </div>
+          <div class="overview-card editor-card" title="Canvases matching editor heuristics">
+            <span class="overview-num text-orange" id="editorCount">0</span>
+            <span class="overview-label">Likely Editors</span>
+          </div>
+        </section>
+
+        <!-- Action Toolbar -->
+        <div class="toolbar">
+          <button type="button" class="btn btn-primary" id="btnScan">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            Scan Page
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnRefresh" title="Refresh Detection Results">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            Refresh
+          </button>
+        </div>
+
+        <!-- Detected Canvases List Container -->
+        <section class="canvas-list-section">
+          <div class="section-header">
+            <h2 class="section-title">Detected Canvas Elements</h2>
+            <span class="filter-count" id="listSummary">0 items</span>
+          </div>
+
+          <div class="canvas-list" id="canvasList">
+            <!-- Dynamically populated cards will go here -->
+          </div>
+
+          <!-- Empty State (Shown when count === 0) -->
+          <div class="empty-state hidden" id="emptyState">
+            <div class="empty-icon-wrap">
+              <svg viewBox="0 0 64 64" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="8" y="8" width="48" height="48" rx="8" stroke="#333842" stroke-dasharray="4 4"/>
+                <path d="M24 24 L40 40 M40 24 L24 40" stroke="#FF6B35" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3 class="empty-title">No Canvas elements detected on this page.</h3>
+            <p class="empty-desc">The active page DOM does not contain any HTML5 &lt;canvas&gt; elements at this moment.</p>
+            <button type="button" class="btn btn-secondary empty-btn" id="btnScanAgain">
+              Scan Again
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= VIEW 2: TEXT CAPTURE (P2) ================= -->
+      <div class="view-panel hidden" id="captureView">
+        <!-- Capture Overview Metrics -->
+        <section class="overview-section capture-overview-section">
+          <div class="overview-card total-card">
+            <span class="overview-num text-orange" id="captureTotalCount">0</span>
+            <span class="overview-label">Total Calls</span>
+          </div>
+          <div class="overview-card visible-card">
+            <span class="overview-num text-success" id="captureCanvasesCount">0</span>
+            <span class="overview-label">Canvases</span>
+          </div>
+          <div class="overview-card editor-card">
+            <div class="capture-status-wrap">
+              <span class="status-dot-sm live" id="captureStatusDot"></span>
+              <span class="overview-num status-text" id="captureStatusText">Active</span>
+            </div>
+            <span class="overview-label">Status</span>
+          </div>
+          <div class="overview-card hidden-card">
+            <span class="overview-num text-muted" id="captureLastMethod">--</span>
+            <span class="overview-label">Last Method</span>
+          </div>
+        </section>
+
+        <!-- Interception Health Diagnostic Panel -->
+        <section class="health-diagnostic-panel" id="healthPanel">
+          <div class="health-header">
+            <div class="health-title-group">
+              <span class="health-icon">🔬</span>
+              <span class="health-title">Interception Health Diagnostic</span>
+            </div>
+            <button type="button" class="btn-health-ping" id="btnPingHealth" title="Ping Interceptor & Check Bridge Status">
+              Ping Status
+            </button>
+          </div>
+          <div class="health-grid">
+            <div class="health-item">
+              <span class="health-label">Interceptor Injected:</span>
+              <span class="health-badge badge-health-unknown" id="badgeInterceptor">Checking...</span>
+            </div>
+            <div class="health-item">
+              <span class="health-label">Bridge Connected:</span>
+              <span class="health-badge badge-health-unknown" id="badgeBridge">Checking...</span>
+            </div>
+            <div class="health-item">
+              <span class="health-label">Total Captured:</span>
+              <span class="health-val" id="healthTotalCalls">0</span>
+            </div>
+            <div class="health-item">
+              <span class="health-label">Last Capture:</span>
+              <span class="health-val" id="healthLastTime">None</span>
+            </div>
+          </div>
+          <div class="health-error-banner hidden" id="healthErrorBanner">
+            <span class="health-error-icon">⚠️</span>
+            <span class="health-error-msg" id="healthErrorMsg">None</span>
+          </div>
+        </section>
+
+        <!-- Capture Controls Toolbar -->
+        <div class="toolbar">
+          <button type="button" class="btn btn-secondary" id="btnTogglePause" title="Pause or Resume Text Capture">
+            <span id="pauseIcon">⏸️</span>
+            <span id="pauseLabel">Pause</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnClearCapture" title="Clear Captured Text Buffer">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            Clear
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnRefreshCapture" title="Refresh Captured Text">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            Refresh
+          </button>
+        </div>
+
+        <!-- Captured Text List Section -->
+        <section class="capture-list-section">
+          <div class="section-header">
+            <h2 class="section-title">Captured Text Calls (P2 Engine)</h2>
+            <span class="filter-count" id="captureListSummary">0 records</span>
+          </div>
+
+          <div class="capture-list" id="captureList">
+            <!-- Dynamically populated capture records will go here -->
+          </div>
+
+          <!-- Empty Capture State -->
+          <div class="empty-state hidden" id="emptyCaptureState">
+            <div class="empty-icon-wrap">
+              <svg viewBox="0 0 64 64" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="10" y="10" width="44" height="44" rx="8" stroke="#333842" stroke-dasharray="4 4"/>
+                <path d="M22 28 L42 28 M22 36 L36 36 M22 44 L30 44" stroke="#FF6B35" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3 class="empty-title">Waiting for Canvas text rendering...</h3>
+            <p class="empty-desc">Text will appear here when the webpage renders text using Canvas 2D fillText() or strokeText() methods.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= VIEW 3: FIT SEMANTICS ================= -->
+      <div class="view-panel hidden" id="fitSemanticsView">
+        <!-- Fit Semantics Overview Cards -->
+        <section class="overview-section" id="fitOverviewSection">
+          <div class="overview-card status-card">
+            <span class="overview-status-text" id="fitStatusLabel">Checking...</span>
+            <span class="overview-label">Detection Status</span>
+          </div>
+          <div class="overview-card elements-card">
+            <span class="overview-num text-orange" id="fitElementCount">0</span>
+            <span class="overview-label">Fit Elements</span>
+          </div>
+          <div class="overview-card blocks-card">
+            <span class="overview-num text-success" id="fitBlockCount">0</span>
+            <span class="overview-label">Text Blocks</span>
+          </div>
+          <div class="overview-card chars-card">
+            <span class="overview-num" id="fitCharCount">0</span>
+            <span class="overview-label">Total Chars</span>
+          </div>
+        </section>
+
+        <!-- Fit Semantics Action Toolbar -->
+        <div class="toolbar fit-toolbar">
+          <button type="button" class="btn btn-primary" id="btnSmartPaste" title="Copy Extracted Text and Focus WorkScribe Editor" disabled>
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+              <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+            </svg>
+            <span id="smartPasteLabel">Paste into WorkScribe</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnCopyFitText" title="Copy All Extracted Text to Clipboard">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="copyFitTextLabel">Copy All Text</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnDownloadFitTxt" title="Download Extracted Text as TXT" disabled>
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span id="downloadFitTxtLabel">Download TXT</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnSelectAllFit" title="Select All Displayed Extracted Text">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 7V4h3M17 4h3v3M4 17v3h3M17 20h3v-3M8 12h8M8 8h8M8 16h5"></path>
+            </svg>
+            <span id="selectAllFitLabel">Select All</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnRefreshFit" title="Re-scan for Fit Semantics Elements">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            Refresh
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnClearFit" title="Clear Extracted Fit Semantics Text">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            Clear
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnSaveFitHistory" title="Save Current Extraction to Local History" disabled>
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span id="saveFitHistoryLabel">Save to History</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnOpenHistory" title="View Saved Extraction History">
+            <svg class="btn-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span>History</span>
+            <span class="history-count-pill hidden" id="historyCountBadge">0</span>
+          </button>
+        </div>
+
+        <!-- Inline Confirmation for Existing Editor Content -->
+        <div class="history-confirm-bar hidden" id="smartPasteConfirm">
+          <span class="history-confirm-text" id="smartPasteConfirmText">Editor already has content. Focus &amp; copy extracted text?</span>
+          <div class="history-confirm-actions">
+            <button type="button" class="btn btn-primary btn-xs" id="btnConfirmSmartPaste">Continue</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="btnCancelSmartPaste">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Inline Status Feedback for Save to History & Smart Paste -->
+        <div class="history-status-msg hidden" id="fitHistoryStatus"></div>
+
+        <!-- Compact Extracted Text Stats Bar -->
+        <div class="fit-stats-bar" id="fitStatsBar">
+          <span class="fit-stat-item">Words: <strong id="fitWordCount">0</strong></span>
+          <span class="fit-stat-sep">•</span>
+          <span class="fit-stat-item">Chars (with spaces): <strong id="fitCharWithSpaces">0</strong></span>
+          <span class="fit-stat-sep">•</span>
+          <span class="fit-stat-item">No spaces: <strong id="fitCharNoSpaces">0</strong></span>
+        </div>
+
+        <!-- Extracted Document Content Section -->
+        <section class="fit-document-section">
+          <div class="section-header">
+            <h2 class="section-title">Extracted Document Text</h2>
+            <span class="filter-count" id="fitListSummary">0 characters</span>
+          </div>
+
+          <!-- Search Within Extracted Text -->
+          <div class="fit-search-bar" id="fitSearchBar">
+            <input type="text" id="fitSearchInput" class="fit-search-input" placeholder="Search extracted text..." autocomplete="off" />
+            <span class="fit-search-count" id="fitSearchCount"></span>
+            <div class="fit-search-nav">
+              <button type="button" class="btn-icon-only" id="btnFitSearchPrev" title="Previous match" disabled>‹</button>
+              <button type="button" class="btn-icon-only" id="btnFitSearchNext" title="Next match" disabled>›</button>
+              <button type="button" class="btn-icon-only" id="btnFitSearchClear" title="Clear search" disabled>✕</button>
+            </div>
+          </div>
+
+          <div class="fit-document-container" id="fitDocumentContainer">
+            <div class="fit-document-text" id="fitDocumentText"></div>
+          </div>
+
+          <!-- Empty Fit Semantics State -->
+          <div class="empty-state hidden" id="emptyFitState">
+            <div class="empty-icon-wrap">
+              <svg viewBox="0 0 64 64" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 10 H42 L50 18 V54 H14 Z" stroke="#333842" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M42 10 V18 H50" stroke="#333842"/>
+                <path d="M22 26 H38 M22 34 H42 M22 42 H34" stroke="#FF6B35" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3 class="empty-title">No &lt;fit-semantics&gt; content detected</h3>
+            <p class="empty-desc">This engine extracts text from &lt;fit-semantics&gt; elements and their child spans (e.g. WorkScribe documents). If on a supported page, click Refresh.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= VIEW 4: EXTRACTION HISTORY (P3) ================= -->
+      <div class="view-panel hidden" id="historyView">
+        <div class="history-header-bar">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnHistoryBack" title="Back to Extracted Text">
+            ← Back
+          </button>
+          <div class="history-header-meta">
+            <h2 class="section-title">Extraction History</h2>
+            <span class="filter-count" id="historyTotalSummary">0 / 20 saved</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm btn-danger-outline" id="btnClearAllHistory" title="Delete All Saved History" disabled>
+            Clear All History
+          </button>
+        </div>
+
+        <!-- Backup Export / Import Toolbar -->
+        <div class="history-backup-bar">
+          <button type="button" class="btn btn-secondary btn-xs" id="btnExportHistoryBackup" title="Export All Saved History as JSON Backup" disabled>
+            Export History Backup
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" id="btnImportHistoryBackup" title="Import Saved History from JSON Backup">
+            Import History Backup
+          </button>
+          <input type="file" id="historyImportFileInput" accept=".json,application/json" class="hidden" />
+        </div>
+
+        <!-- Inline Confirmation for Import History Backup -->
+        <div class="history-confirm-bar history-import-confirm hidden" id="historyImportConfirm">
+          <span class="history-confirm-text" id="historyImportConfirmText">Import sessions?</span>
+          <div class="history-confirm-actions">
+            <button type="button" class="btn btn-primary btn-xs" id="btnConfirmImportHistory">Confirm Import</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="btnCancelImportHistory">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Inline Confirmation for Clear All History -->
+        <div class="history-confirm-bar hidden" id="historyClearConfirm">
+          <span class="history-confirm-text">Delete all saved history sessions?</span>
+          <div class="history-confirm-actions">
+            <button type="button" class="btn btn-danger btn-xs" id="btnConfirmClearHistory">Confirm</button>
+            <button type="button" class="btn btn-secondary btn-xs" id="btnCancelClearHistory">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Search & Date Filter Bar -->
+        <div class="history-filter-bar" id="historyFilterBar">
+          <div class="fit-search-bar history-search-wrap">
+            <input type="text" id="historySearchInput" class="fit-search-input" placeholder="Search name, note, or text..." autocomplete="off" />
+            <button type="button" class="btn-icon-only" id="btnHistorySearchClear" title="Clear history search" disabled>✕</button>
+          </div>
+          <select id="historyDateFilter" class="history-select" title="Filter by date">
+            <option value="all">All dates</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+          </select>
+          <span class="filter-count" id="historyFilterCount">0 shown</span>
+        </div>
+
+        <!-- History Action Feedback -->
+        <div class="history-status-msg hidden" id="historyFeedback"></div>
+
+        <!-- Full Text Preview Panel (Does not alter active extraction) -->
+        <section class="history-preview-panel hidden" id="historyPreviewPanel">
+          <div class="history-preview-header">
+            <div class="history-preview-meta" id="historyPreviewMeta">Saved Session</div>
+            <div class="history-preview-actions">
+              <button type="button" class="btn btn-secondary btn-xs" id="btnPreviewCopyHistory">Copy</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btnPreviewDownloadHistory">Download</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btnCloseHistoryPreview">Close</button>
+            </div>
+          </div>
+          <div class="history-preview-note hidden" id="historyPreviewNote"></div>
+          <div class="fit-document-container history-preview-box">
+            <pre class="history-preview-text" id="historyPreviewText"></pre>
+          </div>
+        </section>
+
+        <!-- Saved History List (Newest First) -->
+        <div class="history-list" id="historyList"></div>
+
+        <!-- No Filter Matches State -->
+        <div class="empty-state hidden" id="noHistoryMatchesState">
+          <h3 class="empty-title">No matching history sessions</h3>
+          <p class="empty-desc">Try a different search term or date filter, or clear the search.</p>
+        </div>
+
+        <!-- Empty History State -->
+        <div class="empty-state hidden" id="emptyHistoryState">
+          <div class="empty-icon-wrap">
+            <svg viewBox="0 0 64 64" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="32" cy="32" r="22" stroke="#333842" stroke-dasharray="4 4"/>
+              <polyline points="32 20 32 32 40 36" stroke="#10b981" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h3 class="empty-title">No saved extraction history yet</h3>
+          <p class="empty-desc">Extractions are never saved automatically. Click "Save to History" when viewing extracted text to store a local snapshot.</p>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="footer-left">
+        <span class="version-tag">P2 Interceptor</span>
+        <span class="phase-badge">Phase 2</span>
+      </div>
+      <div class="footer-right">
+        <span class="developer-credit">CanvasText Extractor</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
